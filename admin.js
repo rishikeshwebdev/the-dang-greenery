@@ -1,26 +1,897 @@
-(()=>{
-'use strict';const KEY='dangGreeneryTestContentV1',PRODUCTS='dangGreeneryProductsV1',OFFERS='dangGreeneryOffersV1',FEEDBACK='dangGreeneryFeedbackV1',CONTACT='dangGreeneryContactV1';const $=id=>document.getElementById(id);let state=read(KEY,{}),products=read(PRODUCTS,null),offers=read(OFFERS,[]),feedback=read(FEEDBACK,[]),contact=read(CONTACT,{}),productPhoto='',roomPhoto=state.roomPhoto||'';
-function read(k,fallback){try{const v=localStorage.getItem(k);return v===null?fallback:JSON.parse(v)}catch{return fallback}}
-function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){alert('Browser storage is full. Use a smaller image or delete unused images.');return false}}
-const menuDefs=[['veg','Veg Menu','menus/veg-menu.jpg'],['nonveg','Non-Veg Menu','menus/non-veg-menu.jpg'],['cafe','Dangi Cafe','menus/dangi-cafe.jpg']];const galleryDefs=[['g1','Open Sitting','images/OPEN SITTING.jpeg'],['g2','The Dang Greenery','images/THE DANG GREENERY.jpeg'],['g3','Green Area','images/AREA.jpeg'],['g4','Chill Area','images/CHILL AREA.jpeg'],['g5','Indoor Sitting','images/INDOOR SIT.jpeg']];
-function compress(file,cb){if(!file)return;const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const max=850,scale=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));c.getContext('2d').drawImage(img,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.65))};img.onerror=()=>alert('Could not read this image.');img.src=reader.result};reader.readAsDataURL(file)}
-function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function status(id,msg){$(id).textContent=msg}
-function card(title,key,initial){const box=document.createElement('div');box.className='photo-slot';const h=document.createElement('h3');h.textContent=title;const img=document.createElement('img');img.alt=title+' preview';img.src=state[key]||initial;const label=document.createElement('label');label.className='admin-field';label.textContent='Replace photo';const input=document.createElement('input');input.type='file';input.accept='image/*';label.append(input);input.addEventListener('change',()=>compress(input.files[0],data=>{state[key]=data;img.src=data;if(save(KEY,state)){status('galleryStatus','Photo saved in this browser.');updateStats()}}));const note=document.createElement('p');note.className='admin-note';note.textContent='Select a replacement photo for this slot.';const actions=document.createElement('div');actions.className='admin-actions';const reset=document.createElement('button');reset.type='button';reset.className='admin-btn secondary';reset.textContent='Restore original';reset.onclick=()=>{delete state[key];delete state['gallery_deleted_'+key.replace('gallery_','')];save(KEY,state);img.src=initial;box.classList.remove('hidden');};actions.append(reset);if(key.startsWith('gallery_')){const del=document.createElement('button');del.type='button';del.className='admin-btn secondary';del.textContent='Remove from gallery';del.onclick=()=>{state['gallery_deleted_'+key.replace('gallery_','')]=true;save(KEY,state);box.classList.add('hidden');};actions.append(del)}box.append(h,img,label,note,actions);return box}
-menuDefs.forEach(([k,title,src])=>$('menuEditor').append(card(title,'menu_'+k,src)));galleryDefs.forEach(([k,title,src])=>{const el=card(title,'gallery_'+k,src);if(state['gallery_deleted_'+k])el.classList.add('hidden');$('galleryEditor').append(el)});
-function loadProductDefaults(){return [{id:'p1',name:'Nagli / Ragi',category:'Millet & Flour',price:'On enquiry',weight:'',stock:'Enquire',whatsapp:'6206391340',description:'Traditional millet product',photo:'products/nagli-ragi.jpg'},{id:'p2',name:'Local Grains & Flour',category:'Local Pantry',price:'On enquiry',weight:'',stock:'Enquire',whatsapp:'6206391340',description:'Regional staples',photo:'products/local-grains.jpg'},{id:'p3',name:'Traditional Dangi Food',category:'Dangi Special',price:'On enquiry',weight:'',stock:'Enquire',whatsapp:'6206391340',description:'Traditional food products',photo:'products/traditional-food.jpg'},{id:'p4',name:'Dangi Handicrafts',category:'Art & Craft',price:'On enquiry',weight:'',stock:'Enquire',whatsapp:'6206391340',description:'Local art and handmade items',photo:'products/dangi-handicrafts.jpg'}]}
-if(!Array.isArray(products))products=loadProductDefaults();
-function updateStats(){const today=new Date().toISOString().slice(0,10),activeOffers=offers.filter(o=>o.active&&(!o.end||o.end>=today)).length;$('stats').innerHTML=[['Menu categories',3],['Dangi products',products.length],['Gallery photos',galleryDefs.filter(([k])=>!state['gallery_deleted_'+k]).length+(state.extraGallery||[]).length],['Active offers',activeOffers],['Feedback received',feedback.length],['Unresolved complaints',feedback.filter(f=>f.type==='Complaint'&&!f.resolved).length]].map(([l,n])=>`<div class="stat"><strong>${n}</strong><span>${l}</span></div>`).join('')}
-function renderProducts(){$('productList').innerHTML=products.map(p=>`<div class="admin-row"><div><strong>${esc(p.name)}</strong><p>${esc(p.category||'Uncategorized')} · ${esc(p.price||'Price on enquiry')} · ${esc(p.stock||'Enquire')}</p><p>${esc(p.description||'')}</p></div><div class="admin-actions"><button class="admin-btn secondary" data-edit-product="${esc(p.id)}">Edit</button><button class="admin-btn secondary" data-delete-product="${esc(p.id)}">Delete</button></div></div>`).join('')||'<p class="admin-note">No products yet.</p>';updateStats()}
-function clearProductForm(){ $('productForm').reset();$('productForm').elements.id.value='';productPhoto='';$('productPreview').src=''}
-$('productForm').elements.photo.addEventListener('change',e=>compress(e.target.files[0],data=>{productPhoto=data;$('productPreview').src=data}));$('productForm').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.currentTarget),id=f.get('id')||('p'+Date.now()),old=products.find(p=>p.id===id)||{};const p={...old,id,name:f.get('name').trim(),category:f.get('category').trim(),price:f.get('price').trim(),weight:f.get('weight').trim(),stock:f.get('stock'),whatsapp:f.get('whatsapp').trim()||'6206391340',description:f.get('description').trim(),photo:productPhoto||old.photo||''};products=products.filter(x=>x.id!==id).concat(p);if(save(PRODUCTS,products)){status('productStatus','Product saved. Website reflects it in this browser.');renderProducts();clearProductForm()}});$('productCancel').addEventListener('click',()=>setTimeout(clearProductForm,0));$('productList').addEventListener('click',e=>{const edit=e.target.dataset.editProduct,del=e.target.dataset.deleteProduct;if(edit){const p=products.find(x=>x.id===edit);if(!p)return;Object.entries(p).forEach(([k,v])=>{const el=$('productForm').elements[k];if(el&&k!=='photo')el.value=v||''});productPhoto=p.photo||'';$('productPreview').src=productPhoto.startsWith('data:')?productPhoto:(productPhoto||'');$('productForm').scrollIntoView({behavior:'smooth'})}if(del&&confirm('Delete this product?')){products=products.filter(p=>p.id!==del);save(PRODUCTS,products);renderProducts()}});
-function renderOffers(){$('offerList').innerHTML=offers.map(o=>`<div class="admin-row"><div><strong>${esc(o.title)}</strong><p>${esc(o.discount||'')} · ${esc(o.start||'Any start')} to ${esc(o.end||'No expiry')} · ${o.active?'Active':'Inactive'}</p><p>${esc(o.description||'')}</p></div><div class="admin-actions"><button class="admin-btn secondary" data-edit-offer="${esc(o.id)}">Edit</button><button class="admin-btn secondary" data-delete-offer="${esc(o.id)}">Delete</button></div></div>`).join('')||'<p class="admin-note">No offers added yet.</p>';updateStats()}
-$('offerForm').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.currentTarget),id=f.get('id')||('o'+Date.now()),o={id,title:f.get('title').trim(),discount:f.get('discount').trim(),start:f.get('start'),end:f.get('end'),active:f.get('active')==='true',description:f.get('description').trim(),terms:f.get('terms').trim()};offers=offers.filter(x=>x.id!==id).concat(o);if(save(OFFERS,offers)){status('offerStatus','Offer saved in this browser.');e.currentTarget.reset();e.currentTarget.elements.id.value='';renderOffers()}});$('offerList').addEventListener('click',e=>{const edit=e.target.dataset.editOffer,del=e.target.dataset.deleteOffer;if(edit){const o=offers.find(x=>x.id===edit);Object.entries(o||{}).forEach(([k,v])=>{const el=$('offerForm').elements[k];if(el)el.value=String(v??'')});$('offerForm').scrollIntoView({behavior:'smooth'})}if(del&&confirm('Delete this offer?')){offers=offers.filter(o=>o.id!==del);save(OFFERS,offers);renderOffers()}});
-function renderFeedback(){$('feedbackList').innerHTML=feedback.map(f=>`<div class="admin-row"><div><strong>${esc(f.type)} · ${'★'.repeat(Number(f.rating)||0)}</strong><p>${esc(f.name||'Anonymous')} ${f.phone?'· '+esc(f.phone):''} · ${esc(f.date||'')}</p><p>${esc(f.message)}</p><p>Status: ${f.resolved?'Resolved':'Unresolved'}</p></div><div class="admin-actions"><button class="admin-btn secondary" data-resolve="${esc(f.id)}">${f.resolved?'Mark unresolved':'Mark resolved'}</button><button class="admin-btn secondary" data-delete-feedback="${esc(f.id)}">Delete</button></div></div>`).join('')||'<p class="admin-note">No feedback saved in this browser yet.</p>';updateStats()}
-$('feedbackList').addEventListener('click',e=>{const id=e.target.dataset.resolve,del=e.target.dataset.deleteFeedback;if(id){feedback=feedback.map(f=>f.id===id?{...f,resolved:!f.resolved}:f);save(FEEDBACK,feedback);renderFeedback()}if(del&&confirm('Delete this feedback?')){feedback=feedback.filter(f=>f.id!==del);save(FEEDBACK,feedback);renderFeedback()}});
-const defaultContact={phone1:'7859963384',phone2:'9313338018',whatsapp:'9313338018',email:'tdgreenery2026@gmail.com',hours:'8:30 AM – 11:30 PM',maps:'https://maps.app.goo.gl/gaQGeQ54aASLp7W98',address:'Bheskatri Road, Opp. Forest Training Centre, Dungarda, Waghai, The Dang, Gujarat – 394730'};contact={...defaultContact,...contact};Object.entries(contact).forEach(([k,v])=>{if($('contactForm').elements[k])$('contactForm').elements[k].value=v});$('contactForm').addEventListener('submit',e=>{e.preventDefault();contact=Object.fromEntries(new FormData(e.currentTarget));if(save(CONTACT,contact))status('contactStatus','Contact details saved in this browser.')});
-const roomForm=$('roomForm');const roomState=state.room||{};for(const k of ['name','price','status','details'])if(roomForm.elements[k])roomForm.elements[k].value=roomState[k]||({name:'Stay at Dang',status:'Coming Soon'}[k]||'');if(state.roomPhoto)$('roomPreview').src=state.roomPhoto;roomForm.elements.photo.addEventListener('change',e=>compress(e.target.files[0],data=>{roomPhoto=data;$('roomPreview').src=data}));roomForm.addEventListener('submit',e=>{e.preventDefault();const f=new FormData(roomForm);state.room={name:f.get('name').trim(),price:f.get('price').trim(),status:f.get('status'),details:f.get('details').trim()};if(roomPhoto)state.roomPhoto=roomPhoto;state.roomPrice=state.room.price;if(save(KEY,state))status('roomStatus','Room details saved in this browser.')});
-$('galleryAdd').addEventListener('submit',e=>{e.preventDefault();compress(e.currentTarget.elements.photo.files[0],data=>{state.extraGallery=state.extraGallery||[];state.extraGallery.push({id:'x'+Date.now(),caption:e.currentTarget.elements.caption.value.trim(),photo:data});if(save(KEY,state)){status('galleryStatus','Photo added in this browser.');renderExtraGallery();updateStats();e.currentTarget.reset()}})});function renderExtraGallery(){const old=document.getElementById('extraGalleryList');if(old)old.remove();const list=document.createElement('div');list.id='extraGalleryList';list.className='admin-list';(state.extraGallery||[]).forEach(item=>{const row=document.createElement('div');row.className='admin-row';row.innerHTML=`<div><strong>${esc(item.caption)}</strong><img class="preview" src="${item.photo}" alt=""></div><button class="admin-btn secondary" data-delete-gallery="${esc(item.id)}">Delete</button>`;list.append(row)});$('gallery').append(list)}$('gallery').addEventListener('click',e=>{const id=e.target.dataset.deleteGallery;if(id){state.extraGallery=(state.extraGallery||[]).filter(x=>x.id!==id);save(KEY,state);renderExtraGallery();updateStats()}});
-$('login').addEventListener('click',()=>{if($('password').value==='dangtest'){$('loginCard').classList.add('hidden');$('panel').classList.remove('hidden');$('logout').classList.remove('hidden');sessionStorage.setItem('dangAdminOpen','1');$('loginError').textContent=''}else $('loginError').textContent='Access code did not match.'});$('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('login').click()});$('forgot').addEventListener('click',()=>$('forgotNote').textContent='The local access code cannot be securely reset without backend authentication. Backend setup is required for real password reset.');$('logout').addEventListener('click',()=>{sessionStorage.removeItem('dangAdminOpen');location.reload()});$('clearAll').addEventListener('click',()=>{if(confirm('Remove all DANG local changes including products, offers, feedback and contact settings?')){[KEY,PRODUCTS,OFFERS,FEEDBACK,CONTACT].forEach(k=>localStorage.removeItem(k));sessionStorage.removeItem('dangAdminOpen');location.reload()}});
-if(sessionStorage.getItem('dangAdminOpen')==='1'){$('loginCard').classList.add('hidden');$('panel').classList.remove('hidden');$('logout').classList.remove('hidden')};renderProducts();renderOffers();renderFeedback();renderExtraGallery();updateStats();
+(() => {
+  "use strict";
+  const KEY = "dangGreeneryTestContentV1",
+    PRODUCTS = "dangGreeneryProductsV1",
+    OFFERS = "dangGreeneryOffersV1",
+    FEEDBACK = "dangGreeneryFeedbackV1",
+    CONTACT = "dangGreeneryContactV1";
+  const $ = (id) => document.getElementById(id);
+  let state = read(KEY, {}),
+    products = [],
+    offers = read(OFFERS, []),
+    feedback = read(FEEDBACK, []),
+    contact = read(CONTACT, {}),
+    productPhoto = "",
+    roomPhoto = state.roomPhoto || "";
+  function read(k, fallback) {
+    try {
+      const v = localStorage.getItem(k);
+      return v === null ? fallback : JSON.parse(v);
+    } catch {
+      return fallback;
+    }
+  }
+  function save(k, v) {
+    try {
+      localStorage.setItem(k, JSON.stringify(v));
+      return true;
+    } catch (e) {
+      alert(
+        "Browser storage is full. Use a smaller image or delete unused images.",
+      );
+      return false;
+    }
+  }
+  const menuDefs = [
+    ["veg", "Veg Menu", "menus/veg-menu.jpg"],
+    ["nonveg", "Non-Veg Menu", "menus/non-veg-menu.jpg"],
+    ["cafe", "Dangi Cafe", "menus/dangi-cafe.jpg"],
+  ];
+  const galleryDefs = [
+    ["g1", "Open Sitting", "images/OPEN SITTING.jpeg"],
+    ["g2", "The Dang Greenery", "images/THE DANG GREENERY.jpeg"],
+    ["g3", "Green Area", "images/AREA.jpeg"],
+    ["g4", "Chill Area", "images/CHILL AREA.jpeg"],
+    ["g5", "Indoor Sitting", "images/INDOOR SIT.jpeg"],
+  ];
+  function compress(file, cb) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 850,
+          scale = Math.min(1, max / Math.max(img.width, img.height)),
+          c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(img.width * scale));
+        c.height = Math.max(1, Math.round(img.height * scale));
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        cb(c.toDataURL("image/jpeg", 0.65));
+      };
+      img.onerror = () => alert("Could not read this image.");
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+  function esc(s = "") {
+    return String(s).replace(
+      /[&<>"']/g,
+      (c) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[c],
+    );
+  }
+  function status(id, msg) {
+    $(id).textContent = msg;
+  }
+  function card(title, key, initial) {
+    const box = document.createElement("div");
+    box.className = "photo-slot";
+    const h = document.createElement("h3");
+    h.textContent = title;
+    const img = document.createElement("img");
+    img.alt = title + " preview";
+    img.src = state[key] || initial;
+    const label = document.createElement("label");
+    label.className = "admin-field";
+    label.textContent = "Replace photo";
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    label.append(input);
+    input.addEventListener("change", () =>
+      compress(input.files[0], (data) => {
+        state[key] = data;
+        img.src = data;
+        if (save(KEY, state)) {
+          status("galleryStatus", "Photo saved in this browser.");
+          updateStats();
+        }
+      }),
+    );
+    const note = document.createElement("p");
+    note.className = "admin-note";
+    note.textContent = "Select a replacement photo for this slot.";
+    const actions = document.createElement("div");
+    actions.className = "admin-actions";
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "admin-btn secondary";
+    reset.textContent = "Restore original";
+    reset.onclick = () => {
+      delete state[key];
+      delete state["gallery_deleted_" + key.replace("gallery_", "")];
+      save(KEY, state);
+      img.src = initial;
+      box.classList.remove("hidden");
+    };
+    actions.append(reset);
+    if (key.startsWith("gallery_")) {
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "admin-btn secondary";
+      del.textContent = "Remove from gallery";
+      del.onclick = () => {
+        state["gallery_deleted_" + key.replace("gallery_", "")] = true;
+        save(KEY, state);
+        box.classList.add("hidden");
+      };
+      actions.append(del);
+    }
+    box.append(h, img, label, note, actions);
+    return box;
+  }
+  menuDefs.forEach(([k, title, src]) =>
+    $("menuEditor").append(card(title, "menu_" + k, src)),
+  );
+  galleryDefs.forEach(([k, title, src]) => {
+    const el = card(title, "gallery_" + k, src);
+    if (state["gallery_deleted_" + k]) el.classList.add("hidden");
+    $("galleryEditor").append(el);
+  });
+  function loadProductDefaults() {
+    return [
+      {
+        id: "p1",
+        name: "Nagli / Ragi",
+        category: "Millet & Flour",
+        price: "On enquiry",
+        weight: "",
+        stock: "Enquire",
+        whatsapp: "6206391340",
+        description: "Traditional millet product",
+        photo: "products/nagli-ragi.jpg",
+      },
+      {
+        id: "p2",
+        name: "Local Grains & Flour",
+        category: "Local Pantry",
+        price: "On enquiry",
+        weight: "",
+        stock: "Enquire",
+        whatsapp: "6206391340",
+        description: "Regional staples",
+        photo: "products/local-grains.jpg",
+      },
+      {
+        id: "p3",
+        name: "Traditional Dangi Food",
+        category: "Dangi Special",
+        price: "On enquiry",
+        weight: "",
+        stock: "Enquire",
+        whatsapp: "6206391340",
+        description: "Traditional food products",
+        photo: "products/traditional-food.jpg",
+      },
+      {
+        id: "p4",
+        name: "Dangi Handicrafts",
+        category: "Art & Craft",
+        price: "On enquiry",
+        weight: "",
+        stock: "Enquire",
+        whatsapp: "6206391340",
+        description: "Local art and handmade items",
+        photo: "products/dangi-handicrafts.jpg",
+      },
+    ];
+  }
+  if (!Array.isArray(products)) products = loadProductDefaults();
+  function updateStats() {
+    const today = new Date().toISOString().slice(0, 10),
+      activeOffers = offers.filter(
+        (o) => o.active && (!o.end || o.end >= today),
+      ).length;
+    $("stats").innerHTML = [
+      ["Menu categories", 3],
+      ["Dangi products", products.length],
+      [
+        "Gallery photos",
+        galleryDefs.filter(([k]) => !state["gallery_deleted_" + k]).length +
+        (state.extraGallery || []).length,
+      ],
+      ["Active offers", activeOffers],
+      ["Feedback received", feedback.length],
+      [
+        "Unresolved complaints",
+        feedback.filter((f) => f.type === "Complaint" && !f.resolved).length,
+      ],
+    ]
+      .map(
+        ([l, n]) =>
+          `<div class="stat"><strong>${n}</strong><span>${l}</span></div>`,
+      )
+      .join("");
+  }
+  function renderProducts() {
+    $("productList").innerHTML =
+      products.map((p) => {
+        const stockLabel = p.is_available ? "Available" : "Enquire";
+        const priceLabel = p.price == null || p.price === "" ? "Price on enquiry" : p.price;
+        const image = p.image_url || p.photo || "";
+        return `<div class="admin-row">
+          <div>
+            <strong>${esc(p.name)}</strong>
+            <p>${esc(p.category || "Uncategorized")} · ${esc(priceLabel)} · ${esc(stockLabel)}</p>
+            <p>${esc(p.description || "")}</p>
+            ${image ? `<img class="preview" src="${esc(image)}" alt="${esc(p.name)}">` : ""}
+          </div>
+          <div class="admin-actions">
+            <button class="admin-btn secondary" data-edit-product="${esc(p.id)}">Edit</button>
+            <button class="admin-btn secondary" data-delete-product="${esc(p.id)}">Delete</button>
+          </div>
+        </div>`;
+      }).join("") || '<p class="admin-note">No products yet.</p>';
+    updateStats();
+  }
+
+  async function loadProductsFromSupabase() {
+    const { data, error } = await supabaseClient
+      .from("dangi_products")
+      .select("*")
+      .order("sort_order", { ascending: true });
+
+    if (error) {
+      console.error("Products load error:", error);
+      status("productStatus", "Could not load products from Supabase.");
+      return false;
+    }
+
+    products = data || [];
+    renderProducts();
+    return true;
+  }
+
+  function clearProductForm() {
+    $("productForm").reset();
+    $("productForm").elements.id.value = "";
+    productPhoto = "";
+    $("productPreview").src = "";
+  }
+
+  $("productForm").elements.photo.addEventListener("change", (e) =>
+    compress(e.target.files[0], (data) => {
+      productPhoto = data;
+      $("productPreview").src = data;
+    }),
+  );
+
+  $("productForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    const f = new FormData(e.currentTarget);
+    const id = f.get("id");
+    const priceText = String(f.get("price") || "").trim();
+    const existing = id ? products.find((p) => p.id === id) : null;
+
+    const productData = {
+      name: String(f.get("name") || "").trim(),
+      category: String(f.get("category") || "").trim(),
+      description: String(f.get("description") || "").trim(),
+      price: priceText && !isNaN(Number(priceText)) ? Number(priceText) : null,
+      image_url: productPhoto || existing?.image_url || existing?.photo || null,
+      is_available: f.get("stock") === "Available",
+      sort_order: existing?.sort_order ?? products.length,
+    };
+
+    if (!productData.name) {
+      status("productStatus", "Product name is required.");
+      return;
+    }
+
+    let result;
+
+    if (id) {
+      result = await supabaseClient
+        .from("dangi_products")
+        .update(productData)
+        .eq("id", id)
+        .select()
+        .single();
+    } else {
+      result = await supabaseClient
+        .from("dangi_products")
+        .insert(productData)
+        .select()
+        .single();
+    }
+
+    if (result.error) {
+      console.error("Product save error:", result.error);
+      status("productStatus", "Could not save product to Supabase.");
+      return;
+    }
+
+    status("productStatus", "Product saved successfully to Supabase.");
+    await loadProductsFromSupabase();
+    clearProductForm();
+  });
+
+  $("productCancel").addEventListener("click", () =>
+    setTimeout(clearProductForm, 0),
+  );
+
+  $("productList").addEventListener("click", async (e) => {
+    const edit = e.target.dataset.editProduct;
+    const del = e.target.dataset.deleteProduct;
+
+    if (edit) {
+      const p = products.find((x) => x.id === edit);
+      if (!p) return;
+
+      const form = $("productForm");
+      form.elements.id.value = p.id || "";
+      form.elements.name.value = p.name || "";
+      form.elements.category.value = p.category || "";
+      form.elements.price.value = p.price ?? "";
+      form.elements.weight.value = p.weight || "";
+      form.elements.stock.value = p.is_available ? "Available" : "Enquire";
+      form.elements.whatsapp.value = p.whatsapp || "9313338018";
+      form.elements.description.value = p.description || "";
+
+      productPhoto = p.image_url || p.photo || "";
+      $("productPreview").src = productPhoto;
+      form.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+
+    if (del && confirm("Delete this product?")) {
+      const { error } = await supabaseClient
+        .from("dangi_products")
+        .delete()
+        .eq("id", del);
+
+      if (error) {
+        console.error("Product delete error:", error);
+        status("productStatus", "Could not delete product from Supabase.");
+        return;
+      }
+
+      status("productStatus", "Product deleted from Supabase.");
+      await loadProductsFromSupabase();
+    }
+  });
+
+  async function loadOffersFromSupabase() {
+    const { data, error } = await supabaseClient
+      .from("offers")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Offers load error:", error);
+      status("offerStatus", "Could not load offers from Supabase.");
+      return;
+    }
+
+    offers = data || [];
+    renderOffers();
+  }
+
+  function renderOffers() {
+    $("offerList").innerHTML =
+      offers
+        .map(
+          (o) =>
+            `<div class="admin-row">
+            <div>
+              <strong>${esc(o.title)}</strong>
+              <p>${esc(o.discount_text || "")} · ${esc(o.valid_from || "Any start")} to ${esc(o.valid_until || "No expiry")} · ${o.is_active ? "Active" : "Inactive"}</p>
+              <p>${esc(o.description || "")}</p>
+            </div>
+            <div class="admin-actions">
+              <button class="admin-btn secondary" data-edit-offer="${esc(o.id)}">Edit</button>
+              <button class="admin-btn secondary" data-delete-offer="${esc(o.id)}">Delete</button>
+            </div>
+          </div>`,
+        )
+        .join("") || '<p class="admin-note">No offers added yet.</p>';
+
+    updateStats();
+  }
+
+  $("offerForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    const form = e.currentTarget;
+    const f = new FormData(form);
+    const id = f.get("id");
+
+    const offerData = {
+      title: f.get("title").trim(),
+      description: f.get("description").trim(),
+      discount_text: f.get("discount").trim(),
+      valid_from: f.get("start") || null,
+      valid_until: f.get("end") || null,
+      is_active: f.get("active") === "true",
+    };
+
+    let result;
+
+    if (id) {
+      result = await supabaseClient
+        .from("offers")
+        .update(offerData)
+        .eq("id", id);
+    } else {
+      result = await supabaseClient
+        .from("offers")
+        .insert(offerData);
+    }
+
+    if (result.error) {
+      console.error("Offer save error:", result.error);
+      status("offerStatus", "Could not save offer to Supabase.");
+      return;
+    }
+
+    status("offerStatus", "Offer saved successfully to Supabase.");
+
+    form.reset();
+    form.elements.id.value = "";
+
+    await loadOffersFromSupabase();
+  });
+
+  $("offerList").addEventListener("click", async (e) => {
+    const edit = e.target.dataset.editOffer;
+    const del = e.target.dataset.deleteOffer;
+
+    if (edit) {
+      const o = offers.find((x) => x.id === edit);
+
+      if (!o) return;
+
+      $("offerForm").elements.id.value = o.id;
+      $("offerForm").elements.title.value = o.title || "";
+      $("offerForm").elements.discount.value = o.discount_text || "";
+      $("offerForm").elements.start.value = o.valid_from || "";
+      $("offerForm").elements.end.value = o.valid_until || "";
+      $("offerForm").elements.active.value = String(o.is_active);
+      $("offerForm").elements.description.value = o.description || "";
+
+      $("offerForm").scrollIntoView({ behavior: "smooth" });
+    }
+
+    if (del && confirm("Delete this offer?")) {
+      const { error } = await supabaseClient
+        .from("offers")
+        .delete()
+        .eq("id", del);
+
+      if (error) {
+        console.error("Offer delete error:", error);
+        status("offerStatus", "Could not delete offer from Supabase.");
+        return;
+      }
+
+      status("offerStatus", "Offer deleted successfully.");
+
+      await loadOffersFromSupabase();
+    }
+  });
+
+  loadOffersFromSupabase();
+  async function renderFeedback() {
+    const { data, error } = await supabaseClient
+      .from("feedback")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Feedback load error:", error);
+      $("feedbackList").innerHTML =
+        '<p class="admin-note">Unable to load feedback.</p>';
+      return;
+    }
+
+    feedback = (data || []).map((f) => ({
+      ...f,
+      resolved: f.status === "Resolved",
+    }));
+
+    $("feedbackList").innerHTML =
+      feedback
+        .map(
+          (f) => `
+          <div class="admin-row">
+            <div>
+              <strong>${esc(f.type || "Feedback")} · ${"★".repeat(Number(f.rating) || 0)}</strong>
+              <p>
+                ${esc(f.name || "Anonymous")}
+                ${f.phone ? " · " + esc(f.phone) : ""}
+                · ${esc(f.created_at ? new Date(f.created_at).toLocaleString() : "")}
+              </p>
+              <p>${esc(f.message || "")}</p>
+              <p>Status: <strong>${esc(f.status || "Received")}</strong></p>
+            </div>
+
+            <div class="admin-actions">
+              <button
+                class="admin-btn secondary"
+                data-resolve="${esc(f.id)}"
+              >
+                ${f.status === "Resolved" ? "Mark unresolved" : "Mark resolved"}
+              </button>
+
+              <button
+                class="admin-btn secondary"
+                data-delete-feedback="${esc(f.id)}"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        `,
+        )
+        .join("") ||
+      '<p class="admin-note">No feedback submitted yet.</p>';
+
+    updateStats();
+  }
+
+  $("feedbackList").addEventListener("click", async (e) => {
+    const id = e.target.dataset.resolve;
+    const del = e.target.dataset.deleteFeedback;
+
+    if (id) {
+      const item = feedback.find((f) => f.id === id);
+      if (!item) return;
+
+      const newStatus =
+        item.status === "Resolved" ? "Received" : "Resolved";
+
+      const { error } = await supabaseClient
+        .from("feedback")
+        .update({ status: newStatus })
+        .eq("id", id);
+
+      if (error) {
+        console.error("Feedback status update error:", error);
+        alert("Could not update feedback status.");
+        return;
+      }
+
+      await renderFeedback();
+    }
+
+    if (del && confirm("Delete this feedback?")) {
+      const { error } = await supabaseClient
+        .from("feedback")
+        .delete()
+        .eq("id", del);
+
+      if (error) {
+        console.error("Feedback delete error:", error);
+        alert("Could not delete feedback.");
+        return;
+      }
+
+      await renderFeedback();
+    }
+  });
+
+  function formatTimeForDisplay(time) {
+    if (!time) return "";
+
+    const [hour, minute] = time.split(":").map(Number);
+    const date = new Date();
+    date.setHours(hour, minute, 0, 0);
+
+    return date.toLocaleTimeString([], {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  }
+
+  function parseTime(value) {
+    if (!value) return null;
+
+    const v = value.trim();
+
+    // 24-hour format: 08:30 or 23:29
+    const match24 = v.match(/^(\d{1,2}):(\d{2})$/);
+    if (match24) {
+      const hour = Number(match24[1]);
+      const minute = Number(match24[2]);
+
+      if (hour > 23 || minute > 59) return null;
+
+      return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00`;
+    }
+
+    // 12-hour format: 8:30 AM or 11:30 PM
+    const match12 = v.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    if (match12) {
+      let hour = Number(match12[1]);
+      const minute = Number(match12[2]);
+      const period = match12[3].toUpperCase();
+
+      if (hour < 1 || hour > 12 || minute > 59) return null;
+
+      if (period === "AM" && hour === 12) hour = 0;
+      if (period === "PM" && hour !== 12) hour += 12;
+
+      return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00`;
+    }
+
+    return null;
+  }
+
+  async function loadContactFromSupabase() {
+    const { data, error } = await supabaseClient
+      .from("contact_details")
+      .select("*")
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      console.error("Contact load error:", error);
+      status("contactStatus", "Unable to load contact details.");
+      return;
+    }
+
+    if (data) {
+      contact = {
+        id: data.id,
+        phone1: data.phone || "",
+        phone2: data.phone2 || "",
+        whatsapp: data.whatsapp || "",
+        email: data.email || "",
+        hours:
+          data.opening_time && data.closing_time
+            ? `${formatTimeForDisplay(data.opening_time)} – ${formatTimeForDisplay(data.closing_time)}`
+            : "",
+        maps: data.maps_url || "",
+        address: data.address || "",
+      };
+    } else {
+      contact = {
+        phone1: "7859963384",
+        phone2: "9313338018",
+        whatsapp: "9313338018",
+        email: "tdgreenery2026@gmail.com",
+        hours: "8:30 AM – 11:30 PM",
+        maps: "https://maps.app.goo.gl/gaQGeQ54aASLp7W98",
+        address:
+          "Bheskatri Road, Opp. Forest Training Centre, Dungarda, Waghai, The Dang, Gujarat – 394730",
+      };
+    }
+
+    Object.entries(contact).forEach(([k, v]) => {
+      if ($("contactForm") && $("contactForm").elements[k]) {
+        $("contactForm").elements[k].value = v || "";
+      }
+    });
+  }
+
+  loadContactFromSupabase();
+
+  $("contactForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    const formData = Object.fromEntries(
+      new FormData(e.currentTarget).entries()
+    );
+
+    const hours = formData.hours || "";
+    const parts = hours.split("–").map((x) => x.trim());
+
+    const payload = {
+      business_name: "The Dang Greenery Cafe & Restaurant",
+      address: formData.address || "",
+      phone: formData.phone1 || "",
+      phone2: formData.phone2 || "",
+      whatsapp: formData.whatsapp || "",
+      email: formData.email || "",
+      opening_time: parseTime(parts[0]) || "08:30:00",
+      closing_time: parseTime(parts[1]) || "23:30:00",
+      maps_url: formData.maps || "",
+    };
+
+    let query;
+
+    if (contact.id) {
+      query = await supabaseClient
+        .from("contact_details")
+        .update(payload)
+        .eq("id", contact.id);
+    } else {
+      query = await supabaseClient
+        .from("contact_details")
+        .insert([payload])
+        .select()
+        .single();
+    }
+
+    if (query.error) {
+      console.error("Contact save error:", query.error);
+      status("contactStatus", "Unable to save contact details.");
+      return;
+    }
+
+    if (query.data) {
+      contact.id = query.data.id;
+    }
+
+    contact = {
+      ...contact,
+      ...formData,
+    };
+
+    status("contactStatus", "Contact details saved successfully.");
+  });
+  const roomForm = $("roomForm");
+  const roomState = state.room || {};
+  for (const k of ["name", "price", "status", "details"])
+    if (roomForm.elements[k])
+      roomForm.elements[k].value =
+        roomState[k] ||
+        { name: "Stay at Dang", status: "Coming Soon" }[k] ||
+        "";
+  if (state.roomPhoto) $("roomPreview").src = state.roomPhoto;
+  roomForm.elements.photo.addEventListener("change", (e) =>
+    compress(e.target.files[0], (data) => {
+      roomPhoto = data;
+      $("roomPreview").src = data;
+    }),
+  );
+  roomForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = new FormData(roomForm);
+    state.room = {
+      name: f.get("name").trim(),
+      price: f.get("price").trim(),
+      status: f.get("status"),
+      details: f.get("details").trim(),
+    };
+    if (roomPhoto) state.roomPhoto = roomPhoto;
+    state.roomPrice = state.room.price;
+    if (save(KEY, state))
+      status("roomStatus", "Room details saved in this browser.");
+  });
+  $("galleryAdd").addEventListener("submit", (e) => {
+    e.preventDefault();
+    compress(e.currentTarget.elements.photo.files[0], (data) => {
+      state.extraGallery = state.extraGallery || [];
+      state.extraGallery.push({
+        id: "x" + Date.now(),
+        caption: e.currentTarget.elements.caption.value.trim(),
+        photo: data,
+      });
+      if (save(KEY, state)) {
+        status("galleryStatus", "Photo added in this browser.");
+        renderExtraGallery();
+        updateStats();
+        e.currentTarget.reset();
+      }
+    });
+  });
+  function renderExtraGallery() {
+    const old = document.getElementById("extraGalleryList");
+    if (old) old.remove();
+    const list = document.createElement("div");
+    list.id = "extraGalleryList";
+    list.className = "admin-list";
+    (state.extraGallery || []).forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "admin-row";
+      row.innerHTML = `<div><strong>${esc(item.caption)}</strong><img class="preview" src="${item.photo}" alt=""></div><button class="admin-btn secondary" data-delete-gallery="${esc(item.id)}">Delete</button>`;
+      list.append(row);
+    });
+    $("gallery").append(list);
+  }
+  $("gallery").addEventListener("click", (e) => {
+    const id = e.target.dataset.deleteGallery;
+    if (id) {
+      state.extraGallery = (state.extraGallery || []).filter(
+        (x) => x.id !== id,
+      );
+      save(KEY, state);
+      renderExtraGallery();
+      updateStats();
+    }
+  });
+  async function showAdminPanel() {
+    $("loginCard").classList.add("hidden");
+    $("panel").classList.remove("hidden");
+    $("logout").classList.remove("hidden");
+    $("loginError").textContent = "";
+    await loadProductsFromSupabase();
+  }
+
+  async function verifyAdminSession() {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (!session) return false;
+
+    const { data: isAdmin, error } = await supabaseClient.rpc("is_admin");
+    if (error || !isAdmin) {
+      await supabaseClient.auth.signOut();
+      return false;
+    }
+
+    await showAdminPanel();
+    return true;
+  }
+
+  $("login").addEventListener("click", async () => {
+    const email = $("adminEmail").value.trim();
+    const password = $("password").value;
+
+    if (!email || !password) {
+      $("loginError").textContent = "Enter your admin email and password.";
+      return;
+    }
+
+    $("loginError").textContent = "Signing in...";
+
+    const { error } = await supabaseClient.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    if (error) {
+      $("loginError").textContent = error.message;
+      return;
+    }
+
+    const { data: isAdmin, error: adminError } =
+      await supabaseClient.rpc("is_admin");
+
+    if (adminError || !isAdmin) {
+      await supabaseClient.auth.signOut();
+      $("loginError").textContent = "You are not authorized as an admin.";
+      return;
+    }
+
+    await showAdminPanel();
+  });
+
+  $("password").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") $("login").click();
+  });
+  $("forgot").addEventListener(
+    "click",
+    () =>
+    ($("forgotNote").textContent =
+      "Use Supabase Auth password reset for the admin account."),
+  );
+  $("logout").addEventListener("click", async () => {
+    await supabaseClient.auth.signOut();
+    location.reload();
+  });
+  $("clearAll").addEventListener("click", () => {
+    if (
+      confirm(
+        "Remove all DANG local changes including products, offers, feedback and contact settings?",
+      )
+    ) {
+      [KEY, PRODUCTS, OFFERS, FEEDBACK, CONTACT].forEach((k) =>
+        localStorage.removeItem(k),
+      );
+      sessionStorage.removeItem("dangAdminOpen");
+      location.reload();
+    }
+  });
+  renderProducts();
+  renderOffers();
+  renderFeedback();
+  renderExtraGallery();
+  updateStats();
 })();
