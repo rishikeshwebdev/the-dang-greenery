@@ -219,7 +219,7 @@
                 <p class="admin-note">Manage menu photos, products, gallery, offers, feedback, contact and rooms.</p>
             </div><button id="logout" class="admin-btn hidden">Log out</button>
         </div>
-        <div class="warning"><strong>Test build:</strong> Admin authentication uses Supabase. Menu and gallery photos use Supabase; room changes are still browser-only. Do not deploy until integration and live security tests are complete.</div>
+        <div class="warning"><strong>Test build:</strong> Admin authentication uses Supabase. Menu and gallery photos use Supabase; rooms and booking requests use Supabase. Do not deploy until integration and live security tests are complete.</div>
         <section id="loginCard" class="admin-card">
             <h2>Admin Login</h2>
 
@@ -338,20 +338,19 @@
             <section id="rooms" class="admin-card admin-section">
                 <h2>Rooms / Stay Manager</h2>
                 <form id="roomForm">
-                    <div class="admin-grid"><label class="admin-field">Room name<input name="name"
-                                value="Stay at Dang"></label><label class="admin-field">Room price<input name="price"
-                                placeholder="Price to be announced"></label><label class="admin-field">Status<select
-                                name="status">
-                                <option>Coming Soon</option>
-                                <option>Available</option>
-                                <option>Unavailable</option>
-                            </select></label></div><label class="admin-field">Room details<textarea name="details"
-                            placeholder="Room information"></textarea></label><label class="admin-field">Room
-                        photo<input name="photo" type="file" accept="image/*"></label><img id="roomPreview"
-                        class="preview" alt="Room photo preview"><button class="admin-btn" type="submit">Save Room
-                        Details</button>
+                  <div class="admin-grid">
+                    <label class="admin-field">Room name<input name="name" required maxlength="120"></label>
+                    <label class="admin-field">Price per night (₹)<input name="price" type="number" min="0" step="0.01"></label>
+                    <label class="admin-field">Capacity<input name="capacity" type="number" min="1" step="1" required value="2"></label>
+                    <label class="admin-field">Status<select name="status"><option value="false">Unavailable / Coming Soon</option><option value="true">Available</option></select></label>
+                  </div>
+                  <label class="admin-field">Details<textarea name="details"></textarea></label>
+                  <label class="admin-field">Photo<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+                  <img id="roomPreview" class="preview" alt="Room photo" hidden>
+                  <button class="admin-btn" type="submit">Save Room</button> <button class="admin-btn secondary" id="roomNew" type="button">New / Cancel edit</button>
                 </form>
-                <p id="roomStatus" class="status-text"></p>
+                <p id="roomStatus" role="status"></p><div id="roomList"></div>
+                <h2>Room booking requests</h2><div id="bookingList"></div>
             </section>
             <section class="admin-card"><button id="clearAll" class="admin-btn secondary">Reset all local
                     changes</button> <a class="admin-btn" href="index.html">Open Website</a></section>

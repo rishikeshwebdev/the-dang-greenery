@@ -253,8 +253,8 @@
         <img class="stay-slide active" src="images/CHILL AREA.jpeg" alt="Outdoor relaxing area at The Dang Greenery">
         <img class="stay-slide" src="images/room-preview.jpg" alt="Illustrative cozy room with a forest view">
         <div class="stay-slide-caption"><span data-en="A little more time in Dang" data-gu="ડાંગમાં થોડો વધુ સમય">A
-            little more time in Dang</span><small data-en="Stay preview · Room bookings coming soon"
-            data-gu="રોકાણની ઝલક · રૂમ બુકિંગ ટૂંક સમયમાં">Stay preview · Room bookings coming soon</small></div>
+            little more time in Dang</span><small data-en="Stay preview · Booking on request"
+            data-gu="રોકાણની ઝલક · વિનંતી પર બુકિંગ">Stay preview · Booking on request</small></div>
         <span class="stay-stamp">SLOW<br>DOWN<br>HERE</span>
         <div class="stay-dots" aria-label="Stay photo slides"><button class="stay-dot active"
             aria-label="Show outdoor photo" type="button"></button><button class="stay-dot"
@@ -264,14 +264,7 @@
           data-gu="રાહ જોવાય એવું રોકાણ">A STAY TO LOOK FORWARD TO</span>
         <h2 data-en="More nature. <em>Less rush.</em>" data-gu="વધુ પ્રકૃતિ. <em>ઓછી દોડધામ.</em>">More nature. <em>Less
             rush.</em></h2>
-        <p data-en="We are preparing the stay information for guests who would love to spend more time around Dang. Room bookings are not open yet."
-          data-gu="ડાંગની આસપાસ વધુ સમય વિતાવવા ઇચ્છતા મહેમાનો માટે રોકાણની માહિતી તૈયાર થઈ રહી છે. રૂમ બુકિંગ હજી શરૂ થયું નથી.">
-          We are preparing the stay information for guests who would love to spend more time around Dang. Room bookings
-          are not open yet.</p><span class="status-pill"><i></i><span data-en="Room booking · Coming soon"
-            data-gu="રૂમ બુકિંગ · ટૂંક સમયમાં">Room booking · Coming soon</span></span>
-        <div class="room-price-tag"><span data-en="ROOM PRICE" data-gu="રૂમનો ભાવ">ROOM PRICE</span><strong
-            id="managedRoomPrice">₹ __________</strong><small data-en="per night · price to be announced"
-            data-gu="પ્રતિ રાત · ભાવ જાહેર કરવાનો બાકી છે">per night · price to be announced</small></div>
+        <div id="cloudRooms"><p>Loading room availability…</p></div>
       </div>
     </section>
 
@@ -524,6 +517,7 @@
   <script src="supabase-config.js"></script>
   <script src="script.js"></script>
   <script src="site-managed-content.js"></script>
+  <script src="room-booking.js"></script>
   <script>
     (function () {
       const catalog = document.getElementById("publicProductCatalog");
