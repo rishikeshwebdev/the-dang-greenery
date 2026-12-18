@@ -186,11 +186,50 @@
       }
     } catch(error) { for(const slot of menuSlots.values()) {slot.note.textContent = 'Could not load cloud menus. Refresh to retry.'; slot.input.disabled = slot.reset.disabled = true;} }
   }
-  galleryDefs.forEach(([k, title, src]) => {
-    const el = card(title, "gallery_" + k, src);
-    if (state["gallery_deleted_" + k]) el.classList.add("hidden");
-    $("galleryEditor").append(el);
-  });
+  let galleryRows = [];
+  const galleryOriginal = row => row.category === 'restaurant' && galleryDefs[row.sort_order-1]?.[1] === row.title ? galleryDefs[row.sort_order-1][2] : null;
+  async function galleryUpload(file) {
+    const ext = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file?.type];
+    if (!ext || !file.size || file.size > 10485760) throw new Error('Choose JPG, PNG or WEBP up to 10 MB.');
+    const path = crypto.randomUUID()+'.'+ext, bucket = supabaseClient.storage.from('gallery-images');
+    const {error} = await bucket.upload(path,file,{contentType:file.type,upsert:false});
+    if(error) throw error;
+    return bucket.getPublicUrl(path).data.publicUrl;
+  }
+  function galleryBusy(busy) {
+    document.querySelectorAll('#galleryEditor input,#galleryEditor button,#galleryAdd input,#galleryAdd button').forEach(el=>el.disabled=busy);
+  }
+  async function galleryAction(action) {
+    galleryBusy(true); status('galleryStatus','Saving to Supabase...');
+    try { await action(); await loadCloudGallery(); status('galleryStatus','Saved to Supabase.'); }
+    catch(error) { status('galleryStatus','Gallery operation failed: '+error.message); galleryBusy(false); }
+  }
+  async function galleryUpdate(row, patch) {
+    const {error}=await supabaseClient.from('gallery').update(patch).eq('id',row.id).select('id').single();
+    if(error) throw error;
+  }
+  async function loadCloudGallery() {
+    galleryBusy(true);
+    const {data,error}=await supabaseClient.from('gallery').select('*').order('sort_order').order('id');
+    if(error){status('galleryStatus','Could not load gallery: '+error.message);throw error;}
+    galleryRows=data;
+    const editor=$('galleryEditor');editor.replaceChildren();
+    for(const row of data){
+      const original=galleryOriginal(row), box=document.createElement('div');box.className='photo-slot';
+      const h=document.createElement('h3');h.textContent=row.title+(row.is_active?'':' (hidden)');
+      const img=document.createElement('img');img.alt=row.title; if(row.image_url||original)img.src=row.image_url||original;else img.hidden=true;
+      const caption=document.createElement('input');caption.value=row.description||row.title;caption.setAttribute('aria-label','Caption');
+      const input=document.createElement('input');input.type='file';input.accept='image/jpeg,image/png,image/webp';input.setAttribute('aria-label','Replace photo');
+      const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='admin-btn secondary';b.textContent=label;b.onclick=fn;return b;};
+      input.onchange=()=>{const file=input.files[0];if(file)galleryAction(async()=>galleryUpdate(row,{image_url:await galleryUpload(file),is_active:true}));};
+      box.append(h,img,input,caption,button('Save caption',()=>galleryAction(()=>galleryUpdate(row,{description:caption.value.trim()||row.title}))));
+      if(original)box.append(button('Restore original',()=>galleryAction(()=>galleryUpdate(row,{image_url:new URL(original,location.href).href,is_active:true,description:null}))));
+      box.append(button(row.is_active?'Remove from gallery':'Show photo',()=>galleryAction(()=>galleryUpdate(row,row.is_active?{is_active:false}:{is_active:true,image_url:row.image_url||(original?new URL(original,location.href).href:'')}))));
+      editor.append(box);
+    }
+    galleryBusy(false);updateStats();
+  }
+  galleryBusy(true);
   function loadProductDefaults() {
     return [
       {
@@ -250,8 +289,7 @@
       ["Dangi products", products.length],
       [
         "Gallery photos",
-        galleryDefs.filter(([k]) => !state["gallery_deleted_" + k]).length +
-        (state.extraGallery || []).length,
+        galleryRows.filter(row => row.is_active).length,
       ],
       ["Active offers", activeOffers],
       ["Feedback received", feedback.length],
@@ -811,54 +849,17 @@
     if (save(KEY, state))
       status("roomStatus", "Room details saved in this browser.");
   });
-  $("galleryAdd").addEventListener("submit", (e) => {
-    e.preventDefault();
-    compress(e.currentTarget.elements.photo.files[0], (data) => {
-      state.extraGallery = state.extraGallery || [];
-      state.extraGallery.push({
-        id: "x" + Date.now(),
-        caption: e.currentTarget.elements.caption.value.trim(),
-        photo: data,
-      });
-      if (save(KEY, state)) {
-        status("galleryStatus", "Photo added in this browser.");
-        renderExtraGallery();
-        updateStats();
-        e.currentTarget.reset();
-      }
-    });
-  });
-  function renderExtraGallery() {
-    const old = document.getElementById("extraGalleryList");
-    if (old) old.remove();
-    const list = document.createElement("div");
-    list.id = "extraGalleryList";
-    list.className = "admin-list";
-    (state.extraGallery || []).forEach((item) => {
-      const row = document.createElement("div");
-      row.className = "admin-row";
-      row.innerHTML = `<div><strong>${esc(item.caption)}</strong><img class="preview" src="${item.photo}" alt=""></div><button class="admin-btn secondary" data-delete-gallery="${esc(item.id)}">Delete</button>`;
-      list.append(row);
-    });
-    $("gallery").append(list);
-  }
-  $("gallery").addEventListener("click", (e) => {
-    const id = e.target.dataset.deleteGallery;
-    if (id) {
-      state.extraGallery = (state.extraGallery || []).filter(
-        (x) => x.id !== id,
-      );
-      save(KEY, state);
-      renderExtraGallery();
-      updateStats();
-    }
+  $("galleryAdd").addEventListener("submit", e=>{
+    e.preventDefault();const form=e.currentTarget,file=form.elements.photo.files[0],caption=form.elements.caption.value.trim();
+    if(!caption)return;
+    galleryAction(async()=>{const url=await galleryUpload(file);const {error}=await supabaseClient.from('gallery').insert({title:caption,description:caption,category:'extra',image_url:url,is_active:true,sort_order:Math.max(5,...galleryRows.map(r=>r.sort_order||0))+1});if(error)throw error;form.reset();});
   });
   async function showAdminPanel() {
     $("loginCard").classList.add("hidden");
     $("panel").classList.remove("hidden");
     $("logout").classList.remove("hidden");
     $("loginError").textContent = "";
-    await Promise.all([loadCloudMenus(), loadProductsFromSupabase(), loadOffersFromSupabase(), renderFeedback(), loadContactFromSupabase()]);
+    await Promise.all([loadCloudMenus(), loadCloudGallery().catch(()=>{}), loadProductsFromSupabase(), loadOffersFromSupabase(), renderFeedback(), loadContactFromSupabase()]);
   }
 
   async function verifyAdminSession() {
@@ -937,7 +938,6 @@
   });
   renderProducts();
   renderOffers();
-  renderExtraGallery();
   updateStats();
   verifyAdminSession().catch(() => { $("loginError").textContent = "Unable to verify session. Please sign in again."; });
 })();

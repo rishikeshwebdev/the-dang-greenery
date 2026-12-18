@@ -219,7 +219,7 @@
                 <p class="admin-note">Manage menu photos, products, gallery, offers, feedback, contact and rooms.</p>
             </div><button id="logout" class="admin-btn hidden">Log out</button>
         </div>
-        <div class="warning"><strong>Test build:</strong> Admin authentication uses Supabase. Menu photos use Supabase; gallery and room changes are still browser-only. Do not deploy until integration and live security tests are complete.</div>
+        <div class="warning"><strong>Test build:</strong> Admin authentication uses Supabase. Menu and gallery photos use Supabase; room changes are still browser-only. Do not deploy until integration and live security tests are complete.</div>
         <section id="loginCard" class="admin-card">
             <h2>Admin Login</h2>
 
@@ -292,7 +292,7 @@
                     a new photo.</p>
                 <div class="admin-grid" id="galleryEditor"></div>
                 <form id="galleryAdd"><label class="admin-field">Add new gallery photo<input name="photo" type="file"
-                            accept="image/*" required></label><label class="admin-field">Caption<input name="caption"
+                            accept="image/jpeg,image/png,image/webp" required></label><label class="admin-field">Caption<input name="caption"
                             required></label><button class="admin-btn" type="submit">Add Photo</button></form>
                 <p id="galleryStatus" class="status-text"></p>
             </section>
