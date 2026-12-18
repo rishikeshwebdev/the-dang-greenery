@@ -487,7 +487,6 @@
     }
   });
 
-  loadOffersFromSupabase();
   async function renderFeedback() {
     const { data, error } = await supabaseClient
       .from("feedback")
@@ -681,7 +680,6 @@
     });
   }
 
-  loadContactFromSupabase();
 
   $("contactForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -813,12 +811,12 @@
     $("panel").classList.remove("hidden");
     $("logout").classList.remove("hidden");
     $("loginError").textContent = "";
-    await loadProductsFromSupabase();
+    await Promise.all([loadProductsFromSupabase(), loadOffersFromSupabase(), renderFeedback(), loadContactFromSupabase()]);
   }
 
   async function verifyAdminSession() {
-    const { data: { session } } = await supabaseClient.auth.getSession();
-    if (!session) return false;
+    const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
+    if (userError || !user) return false;
 
     const { data: isAdmin, error } = await supabaseClient.rpc("is_admin");
     if (error || !isAdmin) {
@@ -846,8 +844,9 @@
       password,
     });
 
+    $("password").value = "";
     if (error) {
-      $("loginError").textContent = error.message;
+      $("loginError").textContent = "Sign-in failed. Check your credentials and connection.";
       return;
     }
 
@@ -891,7 +890,7 @@
   });
   renderProducts();
   renderOffers();
-  renderFeedback();
   renderExtraGallery();
   updateStats();
+  verifyAdminSession().catch(() => { $("loginError").textContent = "Unable to verify session. Please sign in again."; });
 })();
