@@ -136,9 +136,56 @@
     box.append(h, img, label, note, actions);
     return box;
   }
-  menuDefs.forEach(([k, title, src]) =>
-    $("menuEditor").append(card(title, "menu_" + k, src)),
-  );
+  const menuSlugs = {veg: 'veg', nonveg: 'non-veg', cafe: 'dangi-cafe'};
+  const menuSlots = new Map();
+  menuDefs.forEach(([key, title, original]) => {
+    const box = document.createElement('div');
+    box.className = 'photo-slot';
+    box.innerHTML = '<h3></h3><img><label class="admin-field">Replace photo<input type="file" accept="image/jpeg,image/png,image/webp"></label><p class="admin-note" role="status"></p><button type="button" class="admin-btn secondary">Restore original</button>';
+    const img = box.querySelector('img'), input = box.querySelector('input'), note = box.querySelector('p'), reset = box.querySelector('button');
+    box.querySelector('h3').textContent = title; img.alt = title; img.src = original;
+    const slot = {img,input,note,reset,original}; menuSlots.set(key,slot);
+    const enable = enabled => { input.disabled = reset.disabled = !enabled; };
+    enable(false);
+    async function change(file) {
+      enable(false); note.textContent = 'Saving to Supabase...';
+      
+      try {
+        let url = null;
+        if (file) {
+          const ext = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];
+          if (!ext || !file.size || file.size > 10485760) throw new Error('Choose a JPG, PNG or WEBP image up to 10 MB.');
+          const path = menuSlugs[key] + '/' + crypto.randomUUID() + '.' + ext;
+          const bucket = supabaseClient.storage.from('menu-images');
+          const result = await bucket.upload(path,file,{contentType:file.type,upsert:false});
+          if (result.error) throw result.error;
+          url = bucket.getPublicUrl(path).data.publicUrl;
+        }
+        const {data,error} = await supabaseClient.from('menu_categories').update({image_url:url,updated_at:new Date().toISOString()}).eq('slug',menuSlugs[key]).select('image_url').single();
+        if (error) throw error;
+        img.src = data.image_url || original;
+        note.textContent = 'Saved to Supabase. Refresh the customer website to see the change.';
+      } catch (error) {
+        // Keep uploaded files on uncertain database outcomes to avoid broken public links.
+        note.textContent = 'Save failed or could not be confirmed: ' + (error.message || 'Check connection.');
+      } finally { input.value = ''; enable(true); }
+    }
+    input.onchange = () => { if(input.files[0]) change(input.files[0]); };
+    reset.onclick = () => { if(confirm('Restore the original website menu photo?')) change(null); };
+    $('menuEditor').append(box);
+  });
+  async function loadCloudMenus() {
+    try {
+      const {data,error} = await supabaseClient.from('menu_categories').select('slug,image_url');
+      if(error) throw error;
+      for(const [key,slot] of menuSlots) {
+        const row = data.find(r => r.slug === menuSlugs[key]);
+        slot.img.src = row?.image_url || slot.original;
+        slot.note.textContent = row ? 'Cloud menu ready.' : 'Database category missing.';
+        slot.input.disabled = slot.reset.disabled = !row;
+      }
+    } catch(error) { for(const slot of menuSlots.values()) {slot.note.textContent = 'Could not load cloud menus. Refresh to retry.'; slot.input.disabled = slot.reset.disabled = true;} }
+  }
   galleryDefs.forEach(([k, title, src]) => {
     const el = card(title, "gallery_" + k, src);
     if (state["gallery_deleted_" + k]) el.classList.add("hidden");
@@ -811,7 +858,7 @@
     $("panel").classList.remove("hidden");
     $("logout").classList.remove("hidden");
     $("loginError").textContent = "";
-    await Promise.all([loadProductsFromSupabase(), loadOffersFromSupabase(), renderFeedback(), loadContactFromSupabase()]);
+    await Promise.all([loadCloudMenus(), loadProductsFromSupabase(), loadOffersFromSupabase(), renderFeedback(), loadContactFromSupabase()]);
   }
 
   async function verifyAdminSession() {

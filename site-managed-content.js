@@ -1,7 +1,25 @@
 (()=>{
  const KEY='dangGreeneryTestContentV1',PRODUCTS='dangGreeneryProductsV1',OFFERS='dangGreeneryOffersV1',CONTACT='dangGreeneryContactV1';let state={},products=null,offers=[],contact={};try{state=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}try{products=JSON.parse(localStorage.getItem(PRODUCTS)||'null')}catch{}try{offers=JSON.parse(localStorage.getItem(OFFERS)||'[]')}catch{}try{contact=JSON.parse(localStorage.getItem(CONTACT)||'{}')}catch{}
  const setText=(selector,value)=>{if(!value)return;document.querySelectorAll(selector).forEach(el=>el.textContent=value)};
- ['veg','nonveg','cafe'].forEach(k=>{const data=state['menu_'+k];if(!data)return;document.querySelectorAll(`[data-managed-menu="${k}"]`).forEach(el=>el.src=data);document.querySelectorAll(`[data-menu-photo-link="${k}"],[data-menu-download="${k}"]`).forEach(el=>{el.href=data;if(el.hasAttribute('download'))el.download=(k==='nonveg'?'non-veg':k==='cafe'?'dangi-cafe':'veg')+'-menu.jpg'})});
+ async function loadCloudMenus(){
+  const keys={'veg':'veg','non-veg':'nonveg','dangi-cafe':'cafe'};
+  try {
+   const {data,error}=await supabaseClient.from('menu_categories').select('slug,image_url').eq('is_active',true);
+   if(error) throw error;
+   for(const row of data){
+    const k=keys[row.slug]; if(!k || !row.image_url) continue;
+    const url=new URL(row.image_url); if(url.protocol!=='https:' || url.origin!==new URL(SUPABASE_URL).origin || !url.pathname.startsWith('/storage/v1/object/public/menu-images/')) continue;
+    document.querySelectorAll(`[data-managed-menu="${k}"]`).forEach(el=>el.src=url.href);
+    document.querySelectorAll(`[data-menu-photo-link="${k}"]`).forEach(el=>el.href=url.href);
+    document.querySelectorAll(`[data-menu-download="${k}"]`).forEach(el=>{
+     el.href=url.href;
+     const filename=row.slug+'-menu.'+(url.pathname.split('.').pop()||'jpg'); el.download=filename;
+     el.addEventListener('click',async event=>{event.preventDefault();try{const response=await fetch(url.href);if(!response.ok)throw new Error('Download failed');const blobUrl=URL.createObjectURL(await response.blob());const a=document.createElement('a');a.href=blobUrl;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(blobUrl),30000);}catch{alert('Download failed. Please open See Menu and save the image.');}});
+    });
+   }
+  }catch(error){console.warn('Cloud menu unavailable; showing original menu photos.',error);}
+ }
+ loadCloudMenus();
  const galleryKeys=['g1','g2','g3','g4','g5'];galleryKeys.forEach((k,i)=>{const item=document.querySelectorAll('.gallery-item')[i];if(!item)return;if(state['gallery_deleted_'+k]){item.hidden=true;return}if(state['gallery_'+k]){item.dataset.full=state['gallery_'+k];const img=item.querySelector('img');if(img)img.src=state['gallery_'+k]}});
  if(state.roomPhoto){document.querySelectorAll('.stay-slide').forEach((el,i)=>{if(i===1||el.src.includes('room-preview'))el.src=state.roomPhoto})}if(state.roomPrice){const el=document.getElementById('managedRoomPrice');if(el)el.textContent=state.roomPrice.startsWith('₹')?state.roomPrice:'₹ '+state.roomPrice}if(state.room){const r=state.room;const title=document.querySelector('.stay-copy h2');if(title&&r.name)title.textContent=r.name;if(r.details){const p=document.querySelector('.stay-copy>p');if(p)p.textContent=r.details}const status=document.querySelector('.stay-copy .status-pill');if(status&&r.status){status.textContent='Room booking · '+r.status;if(r.status==='Available')status.classList.add('available')}}
  if(products&&Array.isArray(products)){const grid=document.querySelector('.product-catalog-grid');if(grid){grid.innerHTML=products.map(p=>{const photo=(p.photo||'products/nagli-ragi.jpg');const src=photo.startsWith('data:')?photo:photo;const wa=(p.whatsapp||'6206391340').replace(/\D/g,'');const msg=encodeURIComponent(`Hello The Dang Greenery, I want to enquire about ${p.name}. Please confirm availability, price and pack size.`);return `<article class="product-card"><div class="product-photo"><img src="${src}" alt="${String(p.name||'Product').replace(/[&<>"']/g,'')}"/><span class="product-category">${String(p.category||'DANGI PRODUCT').replace(/[&<>"']/g,'')}</span></div><div class="product-card-body"><h3>${String(p.name||'').replace(/[&<>"']/g,'')}</h3><p>${String(p.description||'').replace(/[&<>"']/g,'')} ${p.weight?`· ${String(p.weight).replace(/[&<>"']/g,'')}`:''} ${p.price?`· ${String(p.price).replace(/[&<>"']/g,'')}`:''}</p><a class="whatsapp-order" href="https://wa.me/${wa}?text=${msg}" target="_blank" rel="noopener"><span>☏</span><span>${p.stock==='Out of stock'?'Currently unavailable':'Order / enquire on WhatsApp'}</span><b>↗</b></a></div></article>`}).join('')}}
