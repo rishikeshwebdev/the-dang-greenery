@@ -832,21 +832,32 @@
   });
   const roomForm = $("roomForm");
   let editingRoom = null, roomBusy = false;
-  function resetRoom(){editingRoom=null;roomForm.reset();$("roomPreview").hidden=true;}
+  function resetRoom(){editingRoom=null;roomForm.reset();$("roomPreview").hidden=true;$("roomPreview").removeAttribute('src');}
+  async function cleanupRoomPhoto(url){
+    if(!url)return;
+    const bucket=supabaseClient.storage.from('room-images');
+    const prefix=bucket.getPublicUrl('placeholder').data.publicUrl.replace(/placeholder$/,'');
+    if(!url.startsWith(prefix))return;
+    const path=url.slice(prefix.length);
+    if(!/^[0-9a-f-]{36}\.(jpg|png|webp)$/i.test(path))return;
+    const {data,error}=await supabaseClient.from('rooms').select('id').eq('image_url',url).limit(1);
+    if(error)throw error;if(data.length)return;
+    const {error:removeError}=await bucket.remove([path]);if(removeError)throw removeError;
+  }
   $("roomNew").onclick=resetRoom;
   function roomNode(tag,text,parent){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;}
   function roomButton(parent,label,fn){const b=roomNode('button',label,parent);b.type='button';b.className='admin-btn secondary';b.onclick=()=>roomAction(fn);return b;}
-  async function roomAction(fn){if(roomBusy)return;roomBusy=true;try{await fn();await loadRooms();status('roomStatus','Saved successfully.');}catch(e){status('roomStatus',e.message||'Room operation failed.');}finally{roomBusy=false;}}
+  async function roomAction(fn){if(roomBusy)return;roomBusy=true;try{await fn();await loadRooms();$('roomStatus').classList.remove('room-error');status('roomStatus','Saved successfully.');}catch(e){$('roomStatus').classList.add('room-error');status('roomStatus',e.message||'Room operation failed.');}finally{roomBusy=false;}}
   async function loadRooms(){
     const [r,b]=await Promise.all([supabaseClient.from('rooms').select('*').order('sort_order'),supabaseClient.from('room_bookings').select('*').order('created_at',{ascending:false})]);
     if(r.error)throw r.error;if(b.error)throw b.error;
     const list=$('roomList');list.replaceChildren();const names=new Map(r.data.map(x=>[x.id,x.name]));
     for(const x of r.data){const row=roomNode('div','',list);row.className='photo-slot';roomNode('h3',x.name,row);roomNode('p',`${x.is_available?'Available':'Unavailable'} · ${x.price_per_night==null?'Price on enquiry':'₹'+x.price_per_night} · Capacity ${x.capacity??'Not set'}`,row);
       roomButton(row,'Edit',async()=>{editingRoom=x;const f=roomForm.elements;f.name.value=x.name;f.price.value=x.price_per_night??'';f.capacity.value=x.capacity??2;f.status.value=String(x.is_available);f.details.value=x.description??'';f.photo.value='';$('roomPreview').hidden=!x.image_url;if(x.image_url)$('roomPreview').src=x.image_url;roomForm.scrollIntoView();});
-      roomButton(row,'Delete',async()=>{if(!confirm('Delete this room? Existing booking history should be retained.'))return;if(b.data.some(y=>y.room_id===x.id))throw new Error('Room has booking history. Set it unavailable instead.');const {error}=await supabaseClient.from('rooms').delete().eq('id',x.id);if(error)throw error;resetRoom();});}
+      roomButton(row,'Delete',async()=>{if(!confirm('Delete this room? Existing booking history should be retained.'))return;if(b.data.some(y=>y.room_id===x.id))throw new Error('Room has booking history. Set it unavailable instead.');const {error}=await supabaseClient.from('rooms').delete().eq('id',x.id).select('id').single();if(error)throw error;resetRoom();try{await cleanupRoomPhoto(x.image_url);}catch(e){await loadRooms();throw new Error('Room deleted; photo cleanup failed: '+e.message);}});}
     const bookings=$('bookingList');bookings.replaceChildren();if(!b.data.length)roomNode('p','No booking requests yet.',bookings);
     for(const x of b.data){const row=roomNode('div','',bookings);row.className='photo-slot';roomNode('h3',x.guest_name+' · '+x.status,row);roomNode('p',`${names.get(x.room_id)||'Room unavailable'} | ${x.check_in} to ${x.check_out} | ${x.guests} guests`,row);roomNode('p',[x.guest_phone,x.guest_email,x.message].filter(Boolean).join(' · '),row);
-      for(const [label,value] of [['Confirm','confirmed'],['Reject','rejected'],['Cancel','cancelled']])roomButton(row,label,async()=>{if(!confirm(label+' booking?'))return;if(value==='confirmed'&&b.data.some(y=>y.id!==x.id&&y.room_id===x.room_id&&y.status==='confirmed'&&y.check_in<x.check_out&&y.check_out>x.check_in))throw new Error('Overlapping confirmed booking.');const {error}=await supabaseClient.from('room_bookings').update({status:value,updated_at:new Date().toISOString()}).eq('id',x.id);if(error)throw error;});
+      for(const [label,value] of [['Confirm','confirmed'],['Reject','rejected'],['Cancel','cancelled']])roomButton(row,label,async()=>{if(!confirm(label+' booking?'))return;if(value==='confirmed'&&b.data.some(y=>y.id!==x.id&&y.room_id===x.room_id&&y.status==='confirmed'&&y.check_in<x.check_out&&y.check_out>x.check_in))throw new Error('Overlapping confirmed booking.');const {error}=await supabaseClient.from('room_bookings').update({status:value,updated_at:new Date().toISOString()}).eq('id',x.id);if(error?.code==='23P01')throw new Error('Overlapping confirmed booking.');if(error)throw error;});
       const deleteBooking = roomButton(row,'Delete',async()=>{
         if(!confirm('Permanently delete this booking? This cannot be undone.'))return;
         const {data,error}=await supabaseClient.from('room_bookings').delete().eq('id',x.id).select('id');
@@ -856,9 +867,9 @@
       deleteBooking.style.color='#b91c1c';
     }
   }
-  roomForm.addEventListener('submit',e=>{e.preventDefault();roomAction(async()=>{const f=new FormData(roomForm),file=f.get('photo');let url=editingRoom?.image_url||null;
+  roomForm.addEventListener('submit',e=>{e.preventDefault();roomAction(async()=>{const f=new FormData(roomForm),file=f.get('photo');const oldUrl=editingRoom?.image_url||null;let url=oldUrl;if(!String(f.get('name')||'').trim())throw new Error('Enter room name.');
     if(file?.size){if(file.size>10485760||!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Use JPEG, PNG or WebP up to 10 MB.');const path=crypto.randomUUID()+'.'+({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type]);const bucket=supabaseClient.storage.from('room-images');const {error}=await bucket.upload(path,file);if(error)throw error;url=bucket.getPublicUrl(path).data.publicUrl;}
-    const payload={name:f.get('name').trim(),description:f.get('details').trim(),price_per_night:f.get('price')===''?null:Number(f.get('price')),capacity:Number(f.get('capacity')),is_available:f.get('status')==='true',image_url:url,updated_at:new Date().toISOString()};if(!payload.name)throw new Error('Enter room name.');const query=supabaseClient.from('rooms');const {error}=await(editingRoom?query.update(payload).eq('id',editingRoom.id):query.insert(payload));if(error)throw error;resetRoom();});});
+    const payload={name:f.get('name').trim(),description:f.get('details').trim(),price_per_night:f.get('price')===''?null:Number(f.get('price')),capacity:Number(f.get('capacity')),is_available:f.get('status')==='true',image_url:url,updated_at:new Date().toISOString()};if(!payload.name)throw new Error('Enter room name.');const query=supabaseClient.from('rooms');const {error}=await(editingRoom?query.update(payload).eq('id',editingRoom.id):query.insert(payload)).select('id').single();if(error){if(url!==oldUrl)try{await cleanupRoomPhoto(url);}catch(cleanupError){console.warn('Room upload cleanup failed',cleanupError);}throw error;}resetRoom();if(oldUrl!==url)try{await cleanupRoomPhoto(oldUrl);}catch(e){await loadRooms();throw new Error('Room saved; old photo cleanup failed: '+e.message);}});});
   $("galleryAdd").addEventListener("submit", e=>{
     e.preventDefault();const form=e.currentTarget,file=form.elements.photo.files[0],caption=form.elements.caption.value.trim();
     if(!caption)return;

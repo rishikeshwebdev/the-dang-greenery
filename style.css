@@ -99,3 +99,16 @@ body.dark .brand-mark{background:#e6ebdf}body.dark .stay-stamp{background:#2b3e2
   .site-header .tool-btn{padding-inline:8px}
   .site-header .theme-btn{width:36px;padding:0}
 }
+
+/* Desktop/tablet catalogue: reserve columns even when only one or two products exist. */
+@media (min-width:621px){
+  #publicProductCatalog{grid-template-columns:repeat(2,minmax(0,340px));justify-content:start;gap:20px;align-items:start}
+  #publicProductCatalog .product-photo{height:auto;aspect-ratio:4/3;max-height:none}
+  #publicProductCatalog .product-card-body{padding:18px;gap:10px}
+  #publicProductCatalog .product-card h3{font-size:clamp(20px,1.6vw,24px);line-height:1.25}
+  #publicProductCatalog .product-card p{font-size:14px;line-height:1.55}
+  #publicProductCatalog .product-price-line strong{font-size:16px}
+  #publicProductCatalog .whatsapp-order{font-size:12px;min-height:44px;align-self:flex-start;max-width:100%;white-space:normal}
+}
+@media (min-width:1000px){#publicProductCatalog{grid-template-columns:repeat(3,minmax(0,340px))}}
+@media (min-width:1440px){#publicProductCatalog{grid-template-columns:repeat(4,minmax(0,340px))}}

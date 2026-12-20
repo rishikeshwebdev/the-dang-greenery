@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>DANGY Admin Panel | The Dang Greenery</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=20261220-responsive1">
     <style>
         .admin-wrap {
             max-width: 1100px;
@@ -203,6 +203,13 @@
                 padding: 15px
             }
         }
+    
+        .admin-grid > *, .photo-slot, .admin-field {min-width:0;overflow-wrap:anywhere}
+        .admin-btn {min-height:44px;margin:3px 3px 3px 0;white-space:normal}
+        .admin-top {flex-wrap:wrap;gap:12px}
+        #roomPreview[hidden] {display:none!important}
+        #roomStatus.room-error {padding:12px;border:1px solid #b91c1c;color:#b91c1c;background:#fff1f1;font-weight:700}
+        @media(max-width:600px){.admin-grid{grid-template-columns:1fr}.admin-field input,.admin-field select,.admin-field textarea{font-size:16px}.admin-card{min-width:0}.photo-slot{padding:12px}.admin-top h1{font-size:28px}}
     </style>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -356,7 +363,7 @@
         </div>
     </main>
     <script src="supabase-config.js"></script>
-    <script src="admin.js?v=20261220-feedback1"></script>
+    <script src="admin.js?v=20261220-responsive1"></script>
 </body>
 
 </html>
