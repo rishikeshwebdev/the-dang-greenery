@@ -580,22 +580,16 @@
   });
 
   async function renderFeedback() {
-    const { data, error } = await supabaseClient
-      .from("feedback")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      console.error("Feedback load error:", error);
-      $("feedbackList").innerHTML =
-        '<p class="admin-note">Unable to load feedback.</p>';
+    const [fResult, cResult] = await Promise.all([
+      supabaseClient.from("feedback").select("*").order("created_at", {ascending:false}),
+      supabaseClient.from("complaints").select("*").order("created_at", {ascending:false})
+    ]);
+    if (fResult.error || cResult.error) {
+      console.error("Submission load error", fResult.error, cResult.error);
+      $("feedbackList").innerHTML = '<p class="admin-note">Unable to load submissions.</p>';
       return;
     }
-
-    feedback = (data || []).map((f) => ({
-      ...f,
-      resolved: f.status === "Resolved",
-    }));
+    feedback = [...(fResult.data || []).map(f=>({...f, source:"feedback"})), ...(cResult.data || []).map(f=>({...f, type:"Complaint", source:"complaints"}))].map(f=>({...f,resolved:String(f.status).toLowerCase()==="resolved"})).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
 
     $("feedbackList").innerHTML =
       feedback
@@ -618,7 +612,7 @@
                 class="admin-btn secondary"
                 data-resolve="${esc(f.id)}"
               >
-                ${f.status === "Resolved" ? "Mark unresolved" : "Mark resolved"}
+                ${f.resolved ? "Mark unresolved" : "Mark resolved"}
               </button>
 
               <button
@@ -646,10 +640,10 @@
       if (!item) return;
 
       const newStatus =
-        item.status === "Resolved" ? "Received" : "Resolved";
+        item.resolved ? "new" : "resolved";
 
       const { error } = await supabaseClient
-        .from("feedback")
+        .from(item.source)
         .update({ status: newStatus })
         .eq("id", id);
 
@@ -662,9 +656,11 @@
       await renderFeedback();
     }
 
-    if (del && confirm("Delete this feedback?")) {
+    if (del && confirm("Delete this submission?")) {
+      const item = feedback.find(f=>f.id===del);
+      if (!item) return;
       const { error } = await supabaseClient
-        .from("feedback")
+        .from(item.source)
         .delete()
         .eq("id", del);
 
