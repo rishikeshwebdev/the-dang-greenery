@@ -208,6 +208,25 @@
     const {error}=await supabaseClient.from('gallery').update(patch).eq('id',row.id).select('id').single();
     if(error) throw error;
   }
+  async function galleryDeleteExtra(row) {
+    if (row.category !== 'extra' || galleryOriginal(row)) throw new Error('Original photos are protected.');
+    const bucket = supabaseClient.storage.from('gallery-images');
+    const prefix = bucket.getPublicUrl('gallery-placeholder').data.publicUrl.replace(/gallery-placeholder$/, '');
+    const path = row.image_url?.startsWith(prefix) ? row.image_url.slice(prefix.length) : '';
+    if (!/^[0-9a-f-]{36}\.(jpg|png|webp)$/i.test(path)) throw new Error('Unrecognized gallery storage path; no photo deleted.');
+    const {data: refs,error: refError} = await supabaseClient.from('gallery').select('id').eq('image_url',row.image_url);
+    if (refError) throw refError;
+    if (!refs.some(r=>r.id===row.id)) throw new Error('Photo changed; refresh and retry.');
+    const {error} = await supabaseClient.from('gallery').delete().eq('id',row.id).eq('category','extra').eq('image_url',row.image_url).select('id').single();
+    if (error) throw error;
+    if (refs.length === 1) {
+      const {error: storageError} = await bucket.remove([path]);
+      if (storageError) {
+        await loadCloudGallery();
+        throw new Error('Record deleted, but storage cleanup failed for '+path+': '+storageError.message);
+      }
+    }
+  }
   async function loadCloudGallery() {
     galleryBusy(true);
     const {data,error}=await supabaseClient.from('gallery').select('*').order('sort_order').order('id');
@@ -224,7 +243,11 @@
       input.onchange=()=>{const file=input.files[0];if(file)galleryAction(async()=>galleryUpdate(row,{image_url:await galleryUpload(file),is_active:true}));};
       box.append(h,img,input,caption,button('Save caption',()=>galleryAction(()=>galleryUpdate(row,{description:caption.value.trim()||row.title}))));
       if(original)box.append(button('Restore original',()=>galleryAction(()=>galleryUpdate(row,{image_url:new URL(original,location.href).href,is_active:true,description:null}))));
-      box.append(button(row.is_active?'Remove from gallery':'Show photo',()=>galleryAction(()=>galleryUpdate(row,row.is_active?{is_active:false}:{is_active:true,image_url:row.image_url||(original?new URL(original,location.href).href:'')}))));
+      box.append(button(row.is_active?'Hide photo':'Show photo',()=>galleryAction(()=>galleryUpdate(row,row.is_active?{is_active:false}:{is_active:true,image_url:row.image_url||(original?new URL(original,location.href).href:'')}))));
+      if(row.category==='extra' && !original){
+        const del=button('Delete permanently',()=>{if(confirm('Permanently delete this extra gallery photo? This cannot be undone.'))galleryAction(()=>galleryDeleteExtra(row));});
+        del.style.color='#b91c1c';box.append(del);
+      }
       editor.append(box);
     }
     galleryBusy(false);updateStats();
