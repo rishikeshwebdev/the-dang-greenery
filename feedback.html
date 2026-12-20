@@ -373,6 +373,7 @@
 
     if (feedbackForm) {
         let busy = false;
+        let pending = null;
         const submit = feedbackForm.querySelector('[type="submit"]');
         const clear = feedbackForm.querySelector('[type="reset"]');
         const status = document.getElementById('formStatus');
@@ -388,11 +389,15 @@
             const complaint = type === 'Complaint';
             const common = {name: String(d.get('name') || '').trim() || 'Anonymous', phone: String(d.get('phone') || '').trim(), message};
             const payload = complaint ? {...common, subject: 'Website complaint'} : {...common, type, rating: Number(d.get('rating')) || null};
+            const signature = JSON.stringify([type, payload]);
+            if (!pending || pending.signature !== signature) pending = {signature, id: crypto.randomUUID()};
+            payload.id = pending.id;
             busy = true; submit.disabled = true; clear.disabled = true;
             submit.textContent = 'Submitting...'; status.textContent = '';
             try {
                 const {error} = await supabaseClient.from(complaint ? 'complaints' : 'feedback').insert(payload);
-                if (error) throw error;
+                if (error && error.code !== '23505') throw error;
+                pending = null;
                 feedbackForm.reset();
                 const text = complaint ? 'Your complaint has been received. Our team will review it.' : 'Your feedback has been submitted successfully. We appreciate your valuable feedback.';
                 status.textContent = text;
