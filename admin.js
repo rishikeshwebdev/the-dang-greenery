@@ -781,7 +781,12 @@
     );
 
     const hours = formData.hours || "";
-    const parts = hours.split("–").map((x) => x.trim());
+    const parts = hours.split(/\s*[-–—]\s*/).map((x) => x.trim());
+    const opening = parseTime(parts[0]), closing = parseTime(parts[1]);
+    if (parts.length !== 2 || !opening || !closing) {
+      status("contactStatus", "Enter both times, e.g. 9:00 AM – 11:30 PM.");
+      return;
+    }
 
     const payload = {
       business_name: "The Dang Greenery Cafe & Restaurant",
@@ -790,8 +795,9 @@
       phone2: formData.phone2 || "",
       whatsapp: formData.whatsapp || "",
       email: formData.email || "",
-      opening_time: parseTime(parts[0]) || "08:30:00",
-      closing_time: parseTime(parts[1]) || "23:30:00",
+      opening_time: opening,
+      closing_time: closing,
+      updated_at: new Date().toISOString(),
       maps_url: formData.maps || "",
     };
 
@@ -801,7 +807,8 @@
       query = await supabaseClient
         .from("contact_details")
         .update(payload)
-        .eq("id", contact.id);
+        .eq("id", contact.id)
+        .select("id").single();
     } else {
       query = await supabaseClient
         .from("contact_details")
