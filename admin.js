@@ -244,7 +244,7 @@
       box.append(h,img,input,caption,button('Save caption',()=>galleryAction(()=>galleryUpdate(row,{description:caption.value.trim()||row.title}))));
       if(original)box.append(button('Restore original',()=>galleryAction(()=>galleryUpdate(row,{image_url:new URL(original,location.href).href,is_active:true,description:null}))));
       box.append(button(row.is_active?'Hide photo':'Show photo',()=>galleryAction(()=>galleryUpdate(row,row.is_active?{is_active:false}:{is_active:true,image_url:row.image_url||(original?new URL(original,location.href).href:'')}))));
-      if(row.category==='extra' && !original){
+      if(row.category==='extra'){
         const del=button('Delete permanently',()=>{if(confirm('Permanently delete this extra gallery photo? This cannot be undone.'))galleryAction(()=>galleryDeleteExtra(row));});
         del.style.color='#b91c1c';box.append(del);
       }
