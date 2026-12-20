@@ -366,113 +366,97 @@
     return true;
   }
 
+  let productBusy = false, productPreviewUrl = '';
+  function releaseProductPreview() {
+    if (productPreviewUrl) URL.revokeObjectURL(productPreviewUrl);
+    productPreviewUrl = '';
+  }
   function clearProductForm() {
+    releaseProductPreview();
     $("productForm").reset();
     $("productForm").elements.id.value = "";
     productPhoto = "";
-    $("productPreview").src = "";
+    $("productPreview").removeAttribute('src');
   }
-
-  $("productForm").elements.photo.addEventListener("change", (e) =>
-    compress(e.target.files[0], (data) => {
-      productPhoto = data;
-      $("productPreview").src = data;
-    }),
-  );
-
-  $("productForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-
-    const f = new FormData(e.currentTarget);
-    const id = f.get("id");
-    const priceText = String(f.get("price") || "").trim();
-    const existing = id ? products.find((p) => p.id === id) : null;
-
-    const productData = {
-      name: String(f.get("name") || "").trim(),
-      category: String(f.get("category") || "").trim(),
-      description: String(f.get("description") || "").trim(),
-      price: priceText && !isNaN(Number(priceText)) ? Number(priceText) : null,
-      image_url: productPhoto || existing?.image_url || existing?.photo || null,
-      is_available: f.get("stock") === "Available",
-      sort_order: existing?.sort_order ?? products.length,
-    };
-
-    if (!productData.name) {
-      status("productStatus", "Product name is required.");
-      return;
-    }
-
-    let result;
-
-    if (id) {
-      result = await supabaseClient
-        .from("dangi_products")
-        .update(productData)
-        .eq("id", id)
-        .select()
-        .single();
-    } else {
-      result = await supabaseClient
-        .from("dangi_products")
-        .insert(productData)
-        .select()
-        .single();
-    }
-
-    if (result.error) {
-      console.error("Product save error:", result.error);
-      status("productStatus", "Could not save product to Supabase.");
-      return;
-    }
-
-    status("productStatus", "Product saved successfully to Supabase.");
-    await loadProductsFromSupabase();
-    clearProductForm();
+  function productLock(busy) {
+    productBusy = busy;
+    document.querySelectorAll('#productForm input,#productForm select,#productForm textarea,#productForm button,#productList button').forEach(el=>el.disabled=busy);
+  }
+  function productExtension(file) {
+    const ext = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file?.type];
+    if (!ext || !file.size || file.size > 10485760) throw new Error('Choose JPG, PNG or WEBP up to 10 MB.');
+    return ext;
+  }
+  async function productUpload(file) {
+    const path = crypto.randomUUID()+'.'+productExtension(file);
+    const bucket = supabaseClient.storage.from('product-images');
+    const {error} = await bucket.upload(path,file,{contentType:file.type,upsert:false});
+    if(error) throw error;
+    return bucket.getPublicUrl(path).data.publicUrl;
+  }
+  async function productCleanup(url) {
+    if (!url) return;
+    const bucket = supabaseClient.storage.from('product-images');
+    const prefix = bucket.getPublicUrl('placeholder').data.publicUrl.replace(/placeholder$/, '');
+    if (!url.startsWith(prefix)) return;
+    const path = url.slice(prefix.length);
+    if (!/^[0-9a-f-]{36}\.(jpg|png|webp)$/i.test(path)) return;
+    const {data,error} = await supabaseClient.from('dangi_products').select('id').eq('image_url',url).limit(1);
+    if(error) throw error;
+    if(data.length) return;
+    const result = await bucket.remove([path]);
+    if(result.error) throw result.error;
+  }
+  $("productForm").elements.photo.addEventListener('change', e=>{
+    releaseProductPreview();
+    const file=e.target.files[0];
+    try {
+      if(file) { productExtension(file); productPreviewUrl=URL.createObjectURL(file); }
+      $("productPreview").src=productPreviewUrl||productPhoto||'';
+    } catch(error) { e.target.value=''; $("productPreview").src=productPhoto||''; status('productStatus',error.message); }
   });
-
-  $("productCancel").addEventListener("click", () =>
-    setTimeout(clearProductForm, 0),
-  );
-
-  $("productList").addEventListener("click", async (e) => {
-    const edit = e.target.dataset.editProduct;
-    const del = e.target.dataset.deleteProduct;
-
-    if (edit) {
-      const p = products.find((x) => x.id === edit);
-      if (!p) return;
-
-      const form = $("productForm");
-      form.elements.id.value = p.id || "";
-      form.elements.name.value = p.name || "";
-      form.elements.category.value = p.category || "";
-      form.elements.price.value = p.price ?? "";
-      form.elements.weight.value = p.weight || "";
-      form.elements.stock.value = p.is_available ? "Available" : "Enquire";
-      form.elements.whatsapp.value = p.whatsapp || "9313338018";
-      form.elements.description.value = p.description || "";
-
-      productPhoto = p.image_url || p.photo || "";
-      $("productPreview").src = productPhoto;
-      form.scrollIntoView({ behavior: "smooth" });
-      return;
+  $("productForm").addEventListener('submit', async e=>{
+    e.preventDefault(); if(productBusy) return;
+    const form=e.currentTarget, f=new FormData(form), id=f.get('id');
+    const existing=id?products.find(p=>p.id===id):null;
+    const priceText=String(f.get('price')||'').trim();
+    const file=form.elements.photo.files[0];
+    const productData={name:String(f.get('name')||'').trim(),category:String(f.get('category')||'').trim(),description:String(f.get('description')||'').trim(),price:priceText&&!isNaN(Number(priceText))?Number(priceText):null,image_url:existing?.image_url||existing?.photo||null,is_available:f.get('stock')==='Available',sort_order:existing?.sort_order??products.length,weight:String(f.get('weight')||'').trim(),stock:String(f.get('stock')||''),whatsapp:String(f.get('whatsapp')||'').trim()};
+    if(!productData.name || (id&&!existing)) {status('productStatus','Product missing or name required.');return;}
+    productLock(true); status('productStatus','Saving product...');
+    try {
+      if(file) productData.image_url=await productUpload(file);
+      const query=supabaseClient.from('dangi_products');
+      const result=await (id?query.update(productData).eq('id',id):query.insert(productData)).select('id').single();
+      if(result.error) throw result.error;
+      let warning='';
+      if(existing?.image_url!==productData.image_url) try {await productCleanup(existing?.image_url);} catch(error){warning=' Old photo cleanup failed: '+error.message;}
+      clearProductForm();
+      const loaded=await loadProductsFromSupabase();
+      status('productStatus','Product saved.'+warning+(loaded?'':' Refresh to reload products.'));
+    } catch(error) {status('productStatus','Save failed: '+error.message+' Refresh before retrying. An uploaded file may remain for cleanup.');}
+    finally {productLock(false);}
+  });
+  $("productCancel").addEventListener('click',()=>setTimeout(clearProductForm,0));
+  $("productList").addEventListener('click',async e=>{
+    if(productBusy) return;
+    const edit=e.target.dataset.editProduct, del=e.target.dataset.deleteProduct;
+    if(edit) {
+      const p=products.find(x=>x.id===edit); if(!p)return;
+      clearProductForm(); const form=$("productForm");
+      form.elements.id.value=p.id||''; form.elements.name.value=p.name||''; form.elements.category.value=p.category||''; form.elements.price.value=p.price??''; form.elements.weight.value=p.weight||''; form.elements.stock.value=p.stock|| (p.is_available?'Available':'Enquire'); form.elements.whatsapp.value=p.whatsapp||''; form.elements.description.value=p.description||'';
+      productPhoto=p.image_url||p.photo||''; $("productPreview").src=productPhoto; form.scrollIntoView({behavior:'smooth'}); return;
     }
-
-    if (del && confirm("Delete this product?")) {
-      const { error } = await supabaseClient
-        .from("dangi_products")
-        .delete()
-        .eq("id", del);
-
-      if (error) {
-        console.error("Product delete error:", error);
-        status("productStatus", "Could not delete product from Supabase.");
-        return;
-      }
-
-      status("productStatus", "Product deleted from Supabase.");
-      await loadProductsFromSupabase();
+    if(del&&confirm('Delete this product?')) {
+      const p=products.find(x=>x.id===del); if(!p)return;
+      productLock(true);
+      try {
+        const {error}=await supabaseClient.from('dangi_products').delete().eq('id',del).select('id').single(); if(error)throw error;
+        let warning=''; try {await productCleanup(p.image_url);} catch(error){warning=' Photo cleanup failed: '+error.message;}
+        if($("productForm").elements.id.value===del)clearProductForm();
+        const loaded=await loadProductsFromSupabase(); status('productStatus','Product deleted.'+warning+(loaded?'':' Refresh to reload products.'));
+      } catch(error){status('productStatus','Delete failed: '+error.message);}
+      finally {productLock(false);}
     }
   });
 
