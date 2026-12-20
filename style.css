@@ -57,3 +57,45 @@ body.dark .brand-mark{background:#e6ebdf}body.dark .stay-stamp{background:#2b3e2
 .menu-photo-only .menu-choice-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .menu-photo-only .menu-choice-actions a{font-size:12px;font-weight:700}
 .menu-photo-only .menu-download{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid var(--line);border-radius:50%;font-size:20px!important;text-decoration:none}
+
+/* Responsive finishing: preserve the original visual identity. */
+.product-catalog-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));align-items:start;gap:18px}
+.product-card{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.product-card-body{display:flex;flex-direction:column;gap:9px;min-width:0}
+.product-card h3,.product-card p{margin:0;min-height:0}
+.product-card p:empty{display:none}
+.product-photo{height:auto;aspect-ratio:4/3;max-height:280px}
+.product-card .whatsapp-order{margin-top:4px;min-height:44px}
+#cloudRooms{display:grid;gap:14px;min-width:0;margin-top:16px}
+#cloudRooms .room-price-tag{max-width:none;width:100%;margin:0;gap:10px;overflow-wrap:anywhere}
+#cloudRooms details,#cloudRooms form,#cloudRooms label{width:100%;min-width:0}
+#cloudRooms input,#cloudRooms textarea{max-width:100%;min-width:0;font-size:16px;box-sizing:border-box}
+#cloudRooms summary{cursor:pointer;padding:10px 0;font-weight:700}
+#cloudRooms button{white-space:normal;min-height:44px;justify-content:center}
+.contact-detail,.footer,.menu-choice-body,.travel-form-wrap{min-width:0;overflow-wrap:anywhere}
+.menu-photo-only .menu-choice-actions a{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:920px){.stay-section,.menu-section{grid-template-columns:1fr;gap:32px}.stay-photo,.menu-image{min-width:0}.main-nav.open{max-height:calc(100dvh - 72px);overflow-y:auto}.main-nav a{min-height:44px;display:flex;align-items:center}}
+@media(max-width:620px){.product-catalog-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:12px}.product-card-body{padding:14px;gap:8px}.product-card p{font-size:12px;line-height:1.55}.product-card h3{font-size:20px}.product-photo{max-height:220px}.whatsapp-order{font-size:11px;flex-wrap:wrap}.section-pad{padding:48px 5%}.site-header{gap:6px;padding-inline:4%}.brand{gap:5px;min-width:0}.brand-copy{min-width:0}.header-tools{gap:4px}.tool-btn{min-height:36px}.hero-content>p{font-size:13px}.hero-actions{flex-wrap:wrap}.menu-photo-only .menu-choice-actions{gap:8px}.menu-photo-only .menu-download{flex:0 0 44px}.footer-links a{padding:5px 0}.tourist-card{grid-template-columns:1fr}.tourist-card>img{height:190px}.travel-form input,.travel-form select,.travel-form textarea{font-size:16px}}
+@media(max-width:360px){.product-catalog-grid{grid-template-columns:1fr}.brand-copy small{display:none}.brand-copy strong{font-size:9px}.hero h1{font-size:42px}.hero-bottom{gap:6px}.explore-category-grid{grid-template-columns:1fr}}
+
+/* Android viewport: keep header controls inside the actual screen width. */
+@media(max-width:920px){
+  .site-header{width:100%;max-width:100%;min-width:0;gap:6px}
+  .site-header .brand{flex:1 1 0;min-width:0}
+  .site-header .brand-copy{min-width:0;overflow-wrap:anywhere}
+  .site-header .header-tools{flex:0 0 auto;margin-left:0;gap:4px}
+  .site-header .mobile-menu{flex:0 0 44px;width:44px;height:44px;padding:0;line-height:1;display:grid;place-items:center}
+  .site-header .tool-btn{flex-shrink:0}
+  .site-header .main-nav{max-width:100%;box-sizing:border-box}
+  main,main>section,.footer{min-width:0;max-width:100%}
+  .tourist-card-body,.travel-service-card,.travel-form-wrap>*{min-width:0;overflow-wrap:anywhere}
+  .travel-form input,.travel-form select,.travel-form textarea{min-width:0;max-width:100%}
+}
+@media(max-width:480px){
+  .site-header{padding-inline:12px}
+  .site-header .brand-copy strong{font-size:10px;letter-spacing:.04em}
+  .site-header .brand-copy small{font-size:7px;letter-spacing:.04em}
+  .site-header .brand-mark{width:32px;height:32px}
+  .site-header .tool-btn{padding-inline:8px}
+  .site-header .theme-btn{width:36px;padding:0}
+}
